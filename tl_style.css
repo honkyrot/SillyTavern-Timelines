@@ -12,14 +12,15 @@
     /* covers the entire height of the viewport */
 }
 
-/* The inner modal, containing the actual Timeslines window */
+/* The inner modal, containing the actual Timelines window */
 #networkContainer {
     background-color: rgba(255, 255, 255, 0.7);
     backdrop-filter: blur(var(--SmartThemeBlurStrength));
     background-color: var(--SmartThemeBlurTintColor);
     -webkit-backdrop-filter: blur(var(--SmartThemeBlurStrength));
     text-shadow: 0px 0px calc(var(--shadowWidth) * 1px) var(--SmartThemeShadowColor);
-    padding: 20px;
+    padding: 0;
+    box-sizing: border-box;
     border: 1px solid #888;
     width: 90vw;
     height: 90vh;
@@ -28,9 +29,40 @@
     left: 50%;
     transform: translate(-50%, -50%);
     overflow: hidden;
+    display: flex;
+    flex-direction: row;
+}
+
+.timelines-main-pane {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 240px;
+    height: 100%;
+    overflow: hidden;
+}
+
+.timelines-toolbar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+}
+
+.timelines-toolbar-buttons {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    pointer-events: auto;
 }
 
 .graph-container {  /* Top-level container for the timeline graph and the legend */
+    position: relative;
     height: 100%;
     width: 100%;
     overflow: hidden;
@@ -83,114 +115,34 @@
     background-color: rgba(255, 255, 255, 0.1);
 }
 
-/* The Close Button */
-.close {
+/* Toolbar icon buttons inside the timeline pane */
+#networkContainer .timelines-toolbar-buttons .close,
+#networkContainer .timelines-toolbar-buttons .expand,
+#networkContainer .timelines-toolbar-buttons .rotate,
+#networkContainer .timelines-toolbar-buttons .reload,
+#networkContainer .timelines-toolbar-buttons .zoomtofit,
+#networkContainer .timelines-toolbar-buttons .zoomtocurrent {
     color: #aaaaaa;
-    float: right;
     font-size: 24px;
     font-weight: bold;
     z-index: 3;
     position: relative;
     background: none;
-        border: none;
-        padding: 0;
+    border: none;
+    padding: 0;
 }
-.close:hover {
+
+#networkContainer .timelines-toolbar-buttons .close:hover {
     color: red;
     text-decoration: none;
     cursor: pointer;
 }
 
-/* The Expand (Toggle Swipes) Button */
-.expand {
-    color: #aaaaaa;
-    float: right;
-    font-size: 24px;
-    font-weight: bold;
-    z-index: 3;
-    position: relative;
-    background: none;
-        border: none;
-        padding: 0;
-        padding-right: 10px;
-}
-.expand:hover {
-    color: #808080;
-    text-decoration: none;
-    cursor: pointer;
-}
-
-/* The Rotate Button */
-.rotate {
-    color: #aaaaaa;
-    float: right;
-    font-size: 24px;
-    font-weight: bold;
-    z-index: 3;
-    position: relative;
-    background: none;
-        border: none;
-        padding: 0;
-        padding-right: 10px;
-}
-.rotate:hover {
-    color: #808080;
-    text-decoration: none;
-    cursor: pointer;
-}
-
-/* The Reload Button */
-.reload {
-    color: #aaaaaa;
-    float: right;
-    font-size: 24px;
-    font-weight: bold;
-    z-index: 3;
-    position: relative;
-    background: none;
-    border: none;
-    padding: 0;
-    padding-right: 10px;
-}
-.reload:hover {
-    color: #808080;
-    text-decoration: none;
-    cursor: pointer;
-}
-
-/* The Zoom to Fit Button */
-.zoomtofit {
-    color: #aaaaaa;
-    float: right;
-    font-size: 24px;
-    font-weight: bold;
-    z-index: 3;
-    position: relative;
-    background: none;
-    border: none;
-    padding: 0;
-    padding-right: 10px;
-}
-.zoomtofit:hover {
-    color: #808080;
-    text-decoration: none;
-    cursor: pointer;
-}
-
-/* The Zoom to Current Button */
-.zoomtocurrent {
-    color: #aaaaaa;
-    float: right;
-    font-size: 24px;
-    font-weight: bold;
-    z-index: 3;
-    position: relative;
-    background: none;
-    border: none;
-    padding: 0;
-    padding-right: 10px;
-}
-.zoomtocurrent:hover {
+#networkContainer .timelines-toolbar-buttons .expand:hover,
+#networkContainer .timelines-toolbar-buttons .rotate:hover,
+#networkContainer .timelines-toolbar-buttons .reload:hover,
+#networkContainer .timelines-toolbar-buttons .zoomtofit:hover,
+#networkContainer .timelines-toolbar-buttons .zoomtocurrent:hover {
     color: #808080;
     text-decoration: none;
     cursor: pointer;
@@ -205,12 +157,12 @@
     border: none;
     outline: none;
     color: white;
-    position: absolute;
-    top: 10px;
-    left: 10px;
+    position: static;
     width: 200px;
+    max-width: 45%;
     font-size: 16px;
     z-index: 10;
+    pointer-events: auto;
 }
 
 .timelines-text-search-match {
@@ -261,4 +213,425 @@
     max-height: 50vh;
     max-width: 70vw;
     overflow-y: auto;
+}
+
+/* Side Chat History Panel & Resize Handle */
+.timelines-chat-resize-handle {
+    flex: 0 0 6px;
+    width: 6px;
+    cursor: col-resize;
+    background-color: rgba(255, 255, 255, 0.06);
+    border-left: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.2));
+    transition: background-color 0.15s ease;
+    z-index: 12;
+}
+
+.timelines-chat-resize-handle:hover,
+.timelines-chat-resize-handle.is-resizing {
+    background-color: rgba(135, 206, 250, 0.35);
+}
+
+.timelines-chat-panel {
+    flex: 0 0 var(--tl-chat-panel-width, 40%);
+    width: var(--tl-chat-panel-width, 40%);
+    min-width: 280px;
+    max-width: 70%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background-color: rgba(16, 18, 24, 0.88);
+    backdrop-filter: blur(var(--SmartThemeBlurStrength));
+    -webkit-backdrop-filter: blur(var(--SmartThemeBlurStrength));
+    color: var(--SmartThemeBodyColor, #e8eaed);
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.timelines-chat-resize-handle.hidden,
+.timelines-chat-panel.hidden {
+    display: none;
+}
+
+.timelines-chat-header {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    background-color: rgba(0, 0, 0, 0.35);
+    border-bottom: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.16));
+}
+
+.timelines-chat-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.timelines-chat-title-group {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+}
+
+.timelines-chat-title {
+    font-weight: 700;
+    font-size: 1.05em;
+    color: var(--SmartThemeBodyColor, #ffffff);
+}
+
+.timelines-chat-meta {
+    font-size: 0.85em;
+    opacity: 0.78;
+}
+
+.timelines-chat-header-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.timelines-chat-step-btn,
+.timelines-chat-close {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.18));
+    color: var(--SmartThemeBodyColor, #d8dce3);
+    border-radius: 5px;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    font-size: 13px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.timelines-chat-step-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
+.timelines-chat-step-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.timelines-chat-close:hover {
+    background: rgba(220, 53, 69, 0.25);
+    color: #ff6b6b;
+}
+
+.timelines-chat-session-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.timelines-chat-session-select,
+.timelines-chat-session-name {
+    flex: 1 1 140px;
+    min-width: 0;
+    font-size: 0.85em;
+    padding: 4px 8px;
+    border-radius: 5px;
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.18));
+    color: var(--SmartThemeBodyColor, #e8eaed);
+}
+
+.timelines-chat-session-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.timelines-chat-session-select option {
+    background-color: #1c1f26;
+    color: #e8eaed;
+}
+
+.timelines-chat-action-btn,
+.timelines-chat-swipe-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    font-size: 0.82em;
+    border-radius: 5px;
+    border: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.2));
+    background-color: rgba(255, 255, 255, 0.1);
+    color: var(--SmartThemeBodyColor, #f1f3f5);
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.timelines-chat-action-btn:hover:not(:disabled),
+.timelines-chat-swipe-pill:hover {
+    background-color: rgba(135, 206, 250, 0.22);
+}
+
+.timelines-chat-action-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.timelines-chat-swipe-pill {
+    border-style: dashed;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.timelines-chat-messages {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+/* Alternating chat layout matching traditional chat view */
+.timelines-chat-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.timelines-chat-row.is-char {
+    flex-direction: row;
+    padding-right: 12%;
+}
+
+.timelines-chat-row.is-user {
+    flex-direction: row-reverse;
+    padding-left: 12%;
+}
+
+.timelines-chat-row.is-system {
+    justify-content: center;
+    padding: 0 6%;
+}
+
+.timelines-chat-avatar {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(255, 255, 255, 0.12);
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    box-sizing: border-box;
+    margin-top: 2px;
+}
+
+.timelines-chat-avatar:hover {
+    transform: scale(1.08);
+    box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+}
+
+.timelines-chat-avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.timelines-chat-avatar.is-dot-fallback {
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.25);
+    color: #111111;
+    font-size: 14px;
+}
+
+.timelines-chat-bubble {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background-color: var(--SmartThemeBotMesBlurTintColor, rgba(255, 255, 255, 0.08));
+}
+
+.timelines-chat-row.is-user .timelines-chat-bubble {
+    background-color: var(--SmartThemeUserMesBlurTintColor, rgba(90, 150, 210, 0.18));
+    border-color: rgba(135, 206, 250, 0.28);
+}
+
+.timelines-chat-row.is-system .timelines-chat-bubble {
+    background-color: rgba(128, 128, 128, 0.18);
+    border-style: dashed;
+    font-size: 0.9em;
+}
+
+.timelines-chat-row.is-swipe .timelines-chat-bubble {
+    border-style: dashed;
+}
+
+.timelines-chat-row.is-selected .timelines-chat-bubble {
+    border-color: rgba(255, 215, 0, 0.85);
+    box-shadow: 0 0 0 1px rgba(255, 215, 0, 0.4), 0 0 12px rgba(255, 215, 0, 0.18);
+}
+
+.timelines-chat-msg-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.timelines-chat-msg-header-info {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+
+.timelines-chat-sender {
+    font-weight: 700;
+    font-size: 0.92em;
+}
+
+.timelines-chat-depth {
+    font-size: 0.78em;
+    opacity: 0.68;
+}
+
+.timelines-chat-timestamp {
+    font-size: 0.75em;
+    opacity: 0.62;
+}
+
+.timelines-chat-badge {
+    font-size: 0.72em;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.timelines-chat-badge.is-bookmark-badge {
+    border-color: rgba(255, 215, 0, 0.7);
+}
+
+.timelines-chat-msg-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    opacity: 0.72;
+    transition: opacity 0.15s ease;
+}
+
+.timelines-chat-bubble:hover .timelines-chat-msg-actions,
+.timelines-chat-row.is-selected .timelines-chat-msg-actions {
+    opacity: 1;
+}
+
+.timelines-chat-msg-action-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--SmartThemeBodyColor, #e8eaed);
+    border-radius: 4px;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    font-size: 11px;
+}
+
+.timelines-chat-msg-action-btn:hover:not(:disabled) {
+    background: rgba(135, 206, 250, 0.25);
+    color: #ffffff;
+}
+
+.timelines-chat-msg-action-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.timelines-chat-msg-body {
+    font-size: 0.92em;
+    line-height: 1.48;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.timelines-chat-msg-body p {
+    margin: 0 0 0.55em 0;
+}
+
+.timelines-chat-msg-body p:last-child {
+    margin-bottom: 0;
+}
+
+.timelines-chat-msg-body q {
+    color: var(--SmartThemeQuoteColor, #e19d5a);
+}
+
+.timelines-chat-msg-body pre {
+    padding: 8px 10px;
+    border-radius: 6px;
+    background-color: rgba(0, 0, 0, 0.4);
+    overflow-x: auto;
+}
+
+.timelines-chat-msg-body code {
+    font-size: 0.9em;
+    background-color: rgba(0, 0, 0, 0.3);
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+
+.timelines-chat-msg-body pre code {
+    background-color: transparent;
+    padding: 0;
+}
+
+.timelines-chat-empty {
+    opacity: 0.55;
+    font-style: italic;
+}
+
+/* Stack timeline above chat panel on narrow/mobile screens */
+@media (max-width: 768px) {
+    #networkContainer.has-chat-panel {
+        flex-direction: column;
+    }
+
+    #networkContainer.has-chat-panel .timelines-main-pane {
+        flex: 0 0 45%;
+        min-width: 0;
+        min-height: 180px;
+        width: 100%;
+        height: 45%;
+    }
+
+    #networkContainer.has-chat-panel .timelines-chat-resize-handle {
+        display: none;
+    }
+
+    #networkContainer.has-chat-panel .timelines-chat-panel {
+        flex: 1 1 55%;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        height: 55%;
+        border-left: none;
+        border-top: 1px solid var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.2));
+    }
 }

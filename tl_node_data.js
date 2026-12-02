@@ -259,7 +259,7 @@ function createNode(nodeId, messageId, text, group, allChatFileNamesAndLengths) 
         fileNameForNode = undefined;
     }
 
-    let { is_name, is_user, name, send_date, is_system } = group[0].message;  // Added is_system here
+    let { is_name, is_user, name, send_date, is_system, force_avatar } = group[0].message;  // Added is_system and force_avatar here
 
     // Find chat sessions that have this message (and their lengths)
     let chat_sessions = {};
@@ -284,6 +284,7 @@ function createNode(nodeId, messageId, text, group, allChatFileNamesAndLengths) 
         is_system: is_system,
         name: name,
         send_date: send_date,
+        force_avatar: force_avatar || null,
         color: isBookmark ? generateUniqueColor(text) : null,
         chat_sessions: chat_sessions,  // ES2015 and later preserve string keys in their insertion order, so this can also be used as an ordered list of sessions.
     };

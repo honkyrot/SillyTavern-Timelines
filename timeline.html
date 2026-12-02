@@ -6,6 +6,10 @@
         </div>
         <div class="inline-drawer-content">
             <div class="timeline-view-settings_block flex-container">
+                <label for="tl_side_chat_panel" title="Open a side chat history panel when clicking a node, showing the conversation up to that node instead of the floating full info popup." data-i18n="[title]Open a side chat history panel when clicking a node, showing the conversation up to that node instead of the floating full info popup.">Side Chat History Panel</label>
+                <input id="tl_side_chat_panel" type="checkbox" />
+            </div>
+            <div class="timeline-view-settings_block flex-container">
                 <label for="tl_hover_tooltip_fixed" title="Always show the node tooltip at the bottom left of the timeline view. When off, show it near the node." data-i18n="[title]Always show the node tooltip at the bottom left of the timeline view. When off, show it near the node.">Fixed Position for Tooltip</label>
                 <input id="tl_hover_tooltip_fixed" type="checkbox" />
             </div>
@@ -184,20 +188,44 @@
             <div class="timelines-modal-storage hidden">  <!-- A place in the DOM to store the modal when not in use -->
                 <div id="timelinesModal" class="modal">  <!-- The transparent outer modal, covering the whole viewport -->
                     <div id="networkContainer">  <!-- The inner modal, i.e. the actual content -->
-                        <button class="close fa-solid fa-x" title="Close"></button>
-                        <button class="rotate fa-solid fa-rotate-right" title="Rotate Graph"></button>
-                        <button class="expand fa-solid fa-expand" title="Toggle Expand Swipes"></button>
-                        <button class="reload fa-solid fa-sync" title="Reload Graph [/tl r]"></button>
-                        <button class="zoomtofit fa-solid fa-magnifying-glass-plus" title="Zoom to Fit"></button>
-                        <button class="zoomtocurrent fa-solid fa-magnifying-glass-location" title="Zoom to Current Chat"></button>
-                        <input id="transparent-search" type="text" placeholder="Search [Ctrl+Shift+F]..." />
-                        <div class="graph-container">
-                            <!-- Relative positioned container -->
-                            <div id="timelinesDiagramDiv"></div>
-                            <div id="legendDiv" class="legend-bottom-right"></div>
-                            <div id="fixedReference" style="position: fixed; bottom: 0; left: 0; width: 0; height: 0;"></div>
-                            <!-- Legend with absolute positioning -->
+                        <div id="timelinesMainPane" class="timelines-main-pane">
+                            <div class="timelines-toolbar">
+                                <input id="transparent-search" type="text" placeholder="Search [Ctrl+Shift+F]..." />
+                                <div class="timelines-toolbar-buttons">
+                                    <button class="zoomtocurrent fa-solid fa-magnifying-glass-location" title="Zoom to Current Chat"></button>
+                                    <button class="zoomtofit fa-solid fa-magnifying-glass-plus" title="Zoom to Fit"></button>
+                                    <button class="reload fa-solid fa-sync" title="Reload Graph [/tl r]"></button>
+                                    <button class="expand fa-solid fa-expand" title="Toggle Expand Swipes"></button>
+                                    <button class="rotate fa-solid fa-rotate-right" title="Rotate Graph"></button>
+                                    <button class="close fa-solid fa-x" title="Close"></button>
+                                </div>
+                            </div>
+                            <div class="graph-container">
+                                <!-- Relative positioned container -->
+                                <div id="timelinesDiagramDiv"></div>
+                                <div id="legendDiv" class="legend-bottom-right"></div>
+                                <div id="fixedReference" style="position: fixed; bottom: 0; left: 0; width: 0; height: 0;"></div>
+                                <!-- Legend with absolute positioning -->
+                            </div>
                         </div>
+                        <div id="timelinesChatResizeHandle" class="timelines-chat-resize-handle hidden" title="Drag to resize chat history panel"></div>
+                        <aside id="timelinesChatPanel" class="timelines-chat-panel hidden" aria-label="Chat History">
+                            <div class="timelines-chat-header">
+                                <div class="timelines-chat-header-top">
+                                    <div class="timelines-chat-title-group">
+                                        <span class="timelines-chat-title">Chat History</span>
+                                        <span id="timelinesChatMeta" class="timelines-chat-meta"></span>
+                                    </div>
+                                    <div class="timelines-chat-header-controls">
+                                        <button id="timelinesChatPrevBtn" class="timelines-chat-step-btn fa-solid fa-chevron-left" title="Previous message"></button>
+                                        <button id="timelinesChatNextBtn" class="timelines-chat-step-btn fa-solid fa-chevron-right" title="Next message"></button>
+                                        <button id="timelinesChatCloseBtn" class="timelines-chat-close fa-solid fa-x" title="Close Chat History"></button>
+                                    </div>
+                                </div>
+                                <div id="timelinesChatSessionBar" class="timelines-chat-session-bar"></div>
+                            </div>
+                            <div id="timelinesChatMessages" class="timelines-chat-messages"></div>
+                        </aside>
                     </div>
                 </div>
             </div>

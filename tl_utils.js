@@ -129,24 +129,20 @@ export async function navigateToMessage(chatSessionName, messageId, swipeId = -1
 }
 
 /**
- * Closes any open drawers that are not pinned.
- * It also toggles the display icons and manages the animation during the transition.
+ * Closes any open SillyTavern drawers that are not pinned, using SillyTavern's CSS class toggling
+ * rather than jQuery slideToggle so inline `display: none` is never left on drawer elements.
  */
-// TODO: The `openDrawer` style class appears nowhere else in this project.
-// TODO: Does Timelines need this to interact with the main parts of ST (which does use `openDrawer`), or is this actually a no-op?
-// This is currently called from:
-//   - The handler registered to `cy.ready` (`index.js`)
-//   - `onTimelineButtonClick` (`index.js`)
-//   - Upon returning from `navigateToMessage` (`tl_utils.js`)
 export function closeOpenDrawers() {
-    var openDrawers = $('.openDrawer').not('.pinnedOpen');
+    const openDrawers = $('.drawer-content.openDrawer').not('.pinnedOpen');
+    if (!openDrawers.length) {
+        return;
+    }
 
-    openDrawers.addClass('resizing').slideToggle(200, 'swing', function () {
-        $(this).closest('.drawer-content').removeClass('resizing');
-    });
-
-    $('.openIcon').toggleClass('closedIcon openIcon');
+    // Match SillyTavern's drawer toggle behavior without injecting inline display: none styles
+    $('.openIcon').not('.drawerPinnedOpen').toggleClass('closedIcon openIcon');
     openDrawers.toggleClass('closedDrawer openDrawer');
+    // Clear any stale inline display style so SillyTavern's `.drawer-content.openDrawer` CSS can reopen it cleanly.
+    openDrawers.css('display', '');
 }
 
 /**
@@ -184,8 +180,10 @@ export function closeTippy() {
  * - Appends the modal to the body and shows it when called.
  * - Appends the modal back to its original parent in the DOM when it's closed.
  * - Closes the modal either by clicking its close button or clicking outside of it.
+ *
+ * @param {Function|null} [onClose=null] - Optional callback invoked whenever the modal is closed.
  */
-export function handleModalDisplay() {
+export function handleModalDisplay(onClose = null) {
     let modal = document.getElementById('timelinesModal');
     if (!modal) {
         console.error('Modal not found!');
@@ -199,9 +197,13 @@ export function handleModalDisplay() {
     }
 
     // The "close" button
-    closeBtn.onclick = function () {
+    closeBtn.onclick = function (event) {
+        event.stopPropagation();
         closeModal();
         closeTippy();
+        if (typeof onClose === 'function') {
+            onClose();
+        }
     };
 
     // When clicked outside
@@ -213,8 +215,12 @@ export function handleModalDisplay() {
     // See e.g. https://wesbos.com/javascript/06-serious-practice-exercises/click-outside-modal
     modal.onclick = function (event) {
         if (event.target == modal) {  // outer div itself clicked (as opposed to something inside it clicked)
+            event.stopPropagation();
             closeModal();
             closeTippy();
+            if (typeof onClose === 'function') {
+                onClose();
+            }
         }
     };
 

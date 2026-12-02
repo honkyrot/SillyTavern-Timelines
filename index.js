@@ -62,9 +62,10 @@ import { extension_settings, getContext } from '../../../extensions.js';
 import { event_types, eventSource, saveSettingsDebounced } from '../../../../script.js';
 
 import { navigateToMessage, closeModal, closeTippy, handleModalDisplay, closeOpenDrawers } from './tl_utils.js';
-import { setupStylesAndData, highlightElements, restoreElements } from './tl_style.js';
+import { setupStylesAndData, highlightElements, restoreElements, resolveNodeAvatarUrl } from './tl_style.js';
 import { fetchData, prepareData } from './tl_node_data.js';
 import { toggleGraphOrientation, highlightNodesByQuery, makeQueryFragments, setGraphOrientationBasedOnViewport, getGraphOrientation } from './tl_graph.js';
+import { initChatPanel, attachChatPanelResizeObserver, openChatPanel, closeChatPanel, refreshChatPanel, isChatPanelOpen, getActiveChatNode } from './tl_chat_panel.js';
 import { registerSlashCommand } from '../../../slash-commands.js';
 import { fixMarkdown } from '../../../power-user.js';
 import { hideLoader, showLoader } from '../../../loader.js';
@@ -77,6 +78,7 @@ let defaultSettings = {
     edgeSeparation: 10,
     rankSeparation: 50,
     spacingFactor: 1,
+    sideChatPanel: true,
     fixedTooltip: false,
     fixedHoverTooltip: false,
     align: 'UL',
@@ -136,6 +138,7 @@ async function loadSettings() {
     $('#tl_rank_separation').val(extension_settings.timeline.rankSeparation).trigger('input');
     $('#tl_spacing_factor').val(extension_settings.timeline.spacingFactor).trigger('input');
     $('#tl_align').val(extension_settings.timeline.align).trigger('input');
+    $('#tl_side_chat_panel').prop('checked', extension_settings.timeline.sideChatPanel).trigger('input');
     $('#tl_tooltip_fixed').prop('checked', extension_settings.timeline.fixedTooltip).trigger('input');
     $('#tl_hover_tooltip_fixed').prop('checked', extension_settings.timeline.fixedHoverTooltip).trigger('input');
     $('#tl_gpu_acceleration').prop('checked', extension_settings.timeline.gpuAcceleration).trigger('input');
@@ -316,7 +319,11 @@ function makeTippy(ele, text, pos) {
                     instructionText += '<b>This node has swipes.</b> Click and hold to toggle.<br>';
                 }
                 if (ele.data('msg')) {
-                    instructionText += 'Click to open full info and actions.<br>';
+                    if (extension_settings.timeline.sideChatPanel) {
+                        instructionText += 'Click to view chat history and actions.<br>';
+                    } else {
+                        instructionText += 'Click to open full info and actions.<br>';
+                    }
                     instructionText += 'Double-click to quick-open first matching chat.';
                 }
                 if (isSwipe) {
@@ -1091,6 +1098,8 @@ function setupEventHandlers(cy, nodeData) {
     let hasSetOrientation = false;  // Ensure we set the graph orientation only once
     let showTimeout;  // for the tooltip
 
+    attachChatPanelResizeObserver(cy);
+
     // Re-run the graph layout (needed whenever nodes are added/removed)
     function refreshLayout() {
         layout.fit = false;
@@ -1101,6 +1110,67 @@ function setupEventHandlers(cy, nodeData) {
         cy.nodes().forEach(node => { node.lock(); });
         fixRootNodePosition(cy);
     }
+
+    /**
+     * Expands or collapses stored swipe nodes attached to `node`, then refreshes the layout.
+     *
+     * @param {Object} node - The Cytoscape node whose swipes should be toggled.
+     */
+    function toggleSwipesForNode(node) {
+        if (!node || !node.data('storedSwipes')) {
+            return;
+        }
+        console.debug(node.data('storedSwipes'));
+        const firstSwipeId = node.data('storedSwipes')[0].node.id;
+        const swipeExists = cy.getElementById(firstSwipeId).length > 0;
+
+        if (!swipeExists) {
+            // For this node, add stored swipes and their edges to the graph
+            node.data('storedSwipes').forEach(({ node: swipeNode, edge: swipeEdge }) => {
+                // increase the edge weight
+                swipeEdge.weight = 100;
+                cy.add({ group: 'nodes', data: swipeNode });
+                cy.add({ group: 'edges', data: swipeEdge });
+            });
+        } else {
+            // For this node, remove stored swipes and their edges from the graph
+            node.data('storedSwipes').forEach(({ node: swipeNode }) => {
+                cy.getElementById(swipeNode.id).remove();
+            });
+        }
+
+        refreshLayout();
+        if (isChatPanelOpen() && getActiveChatNode()?.removed()) {
+            closeChatPanel(cy);
+        }
+    }
+
+    // Callbacks exposed to the side chat history panel so it remains decoupled from SillyTavern internals
+    const chatPanelCallbacks = {
+        formatMessage: formatNodeMessage,
+        highlightSearch: highlightTextSearchMatches,
+        resolveAvatarUrl: resolveNodeAvatarUrl,
+        getActiveChatId: () => getContext()?.chatId || null,
+        onNavigateToMessage: (fileName, messageId, swipeId, branch) => {
+            navigateToMessage(fileName, messageId, swipeId, branch);
+            closeModal();
+            closeTapTippy();
+            closeChatPanel(cy);
+            closeTippy();
+            resetLegendHighlight(cy);
+            restoreElements(cy);
+        },
+        onFocusNode: (targetNode) => {
+            cy.stop().animate({
+                center: { eles: targetNode },
+                duration: 250,
+            });
+            flashNode(targetNode, 3, 250);
+        },
+        onToggleNodeSwipes: (targetNode) => {
+            toggleSwipesForNode(targetNode);
+        },
+    };
 
     // Helper functions for edge highlight system
 
@@ -1172,6 +1242,9 @@ function setupEventHandlers(cy, nodeData) {
 
         const query = textSearchElement.value.trim();  // A query consisting of only whitespace doesn't count.
         const selector = highlightNodesByQuery(cy, query, 'fragments');  // -> selector function, or undefined if no match
+        if (isChatPanelOpen()) {
+            refreshChatPanel();
+        }
 
         // Zoom to the matched elements (or zoom out if none)
         const [eles, padding] = filterElementsAndPad(cy, selector);
@@ -1206,6 +1279,9 @@ function setupEventHandlers(cy, nodeData) {
     expandBtn.onclick = function () {
         toggleSwipes(cy);
         refreshLayout();
+        if (isChatPanelOpen() && getActiveChatNode()?.removed()) {
+            closeChatPanel(cy);
+        }
     };
 
     let reloadBtn = modal.getElementsByClassName('reload')[0];
@@ -1325,7 +1401,7 @@ function setupEventHandlers(cy, nodeData) {
         newCenterNode.emit('tap');
     });
 
-    // Tap a node to open the full info panel
+    // Tap a node to open the side chat history panel (default) or the classic full info popup
     cy.on('tap', 'node', function (evt) {
         clearTimeout(showTimeout);  // Clear any pending timeout for showing tooltip
         const node = evt.target;
@@ -1333,6 +1409,26 @@ function setupEventHandlers(cy, nodeData) {
             node._tippy.hide();
             node._tippy = null;
         }
+
+        if (Boolean(extension_settings.timeline.sideChatPanel) && Boolean(node.data('chat_sessions'))) {
+            const thisNodeWasOpen = isChatPanelOpen() && getActiveChatNode() === node;
+            closeTapTippy();
+            resetLegendHighlight(cy);
+            restoreElements(cy);
+
+            if (thisNodeWasOpen) {
+                closeChatPanel(cy);
+                highlightConnectedEdges(node);
+                const tippy = makeNodeTippy(node);
+                node._tippy = tippy;
+                tippy.show();
+            } else {
+                openChatPanel(cy, node, chatPanelCallbacks);
+            }
+            return;
+        }
+
+        closeChatPanel(cy);
         const thisNodeWasOpen = (node === currentlyOpenNode);
 
         closeTapTippy();  // Close the previous full info panel, if any
@@ -1380,6 +1476,7 @@ function setupEventHandlers(cy, nodeData) {
         }
         closeModal();
         closeTapTippy();
+        closeChatPanel(cy);
         closeTippy();
         resetLegendHighlight(cy);  // Reset the legend highlight state
         restoreElements(cy);  // Remove remaining highlights, if any (from text search, and edge highlighting)
@@ -1387,33 +1484,7 @@ function setupEventHandlers(cy, nodeData) {
 
     // Long-tap a node to reveal/hide related swipe nodes
     cy.on('taphold', 'node', function (evt) {
-        const node = evt.target;
-        // const nodeId = node.id();
-
-        // Check if the node has the storedSwipes attribute
-        if (node.data('storedSwipes')) {
-            console.debug(node.data('storedSwipes'));
-            // Determine if the swipes are already added to the graph
-            const firstSwipeId = node.data('storedSwipes')[0].node.id;
-            const swipeExists = cy.getElementById(firstSwipeId).length > 0;
-
-            if (!swipeExists) {
-                // For this node, add stored swipes and their edges to the graph
-                node.data('storedSwipes').forEach(({ node: swipeNode, edge: swipeEdge }) => {
-                    // increase the edge weight
-                    swipeEdge.weight = 100;
-                    cy.add({ group: 'nodes', data: swipeNode });
-                    cy.add({ group: 'edges', data: swipeEdge });
-                });
-            } else {
-                // For this node, remove stored swipes and their edges from the graph
-                node.data('storedSwipes').forEach(({ node: swipeNode }) => {
-                    cy.getElementById(swipeNode.id).remove();
-                });
-            }
-
-            refreshLayout();
-        }
+        toggleSwipesForNode(evt.target);
     });
 
     // Tooltip on node mouseover
@@ -1463,6 +1534,7 @@ function setupEventHandlers(cy, nodeData) {
  * @param {Object} nodeData - The data used to render the nodes and edges of the Cytoscape diagram.
  */
 function renderCytoscapeDiagram(nodeData) {
+    closeChatPanel(theCy);
     const styles = setupStylesAndData(nodeData);
     const cy = initializeCytoscape(nodeData, styles);
     if (cy) {
@@ -1597,10 +1669,19 @@ async function onTimelineButtonClick() {
         hideLoader();
     }
 
-    handleModalDisplay();  // Show the timeline view, and wire the close button to close it.
+    handleModalDisplay(() => {
+        closeTapTippy();
+        closeChatPanel(theCy);
+        if (theCy) {
+            resetLegendHighlight(theCy);
+            restoreElements(theCy);
+        }
+    });  // Show the timeline view, and wire the close button to close it.
     if (dataUpdated) {
         renderCytoscapeDiagram(lastTimelineData);  // after this, the Cytoscape instance `theCy` is alive
         toggleSwipes(theCy, extension_settings.timeline.autoExpandSwipes);
+    } else if (theCy) {
+        theCy.resize();
     }
     closeOpenDrawers();
 
@@ -1640,6 +1721,7 @@ jQuery(async () => {
     const settingsHtml = await $.get(`${extensionFolderPath}/timeline.html`);
     const getContainer = () => $(document.getElementById('timelines_container') ?? document.getElementById('extensions_settings'));
     getContainer().append(settingsHtml);
+    initChatPanel();
     $('#show_timeline_view').on('click', onTimelineButtonClick);
     registerSlashCommand('tl', slashCommandHandler, [], '/tl Show the timeline, "/tl r" to reload the graph', false, true);
 
@@ -1651,6 +1733,7 @@ jQuery(async () => {
         'tl_edge_separation': 'edgeSeparation',
         'tl_rank_separation': 'rankSeparation',
         'tl_spacing_factor': 'spacingFactor',
+        'tl_side_chat_panel': 'sideChatPanel',
         'tl_tooltip_fixed': 'fixedTooltip',
         'tl_hover_tooltip_fixed': 'fixedHoverTooltip',
         'tl_gpu_acceleration': 'gpuAcceleration',
@@ -1847,6 +1930,7 @@ function processTimelinesHotkeys(event) {
     if (event.key === 'Escape') {
         closeModal();
         closeTapTippy();
+        closeChatPanel(theCy);
         closeTippy();
         if (theCy) {
             resetLegendHighlight(theCy);  // Reset the legend highlight state

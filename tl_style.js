@@ -218,6 +218,34 @@ export function setupStylesAndData(nodeData) {
             style: {
                 'background-opacity': 0.5,
             }
+        },
+        {
+            selector: 'edge.tl-path-edge',  // Highlights edges along the currently viewed chat path
+            style: {
+                'underlay-color': 'rgba(135, 206, 250, 1)',
+                'underlay-padding': '4px',
+                'underlay-opacity': 0.45,
+                'z-index': 1500,
+            },
+        },
+        {
+            selector: 'node.tl-path-node',  // Highlights ancestor nodes along the currently viewed chat path
+            style: {
+                'underlay-color': 'rgba(135, 206, 250, 1)',
+                'underlay-padding': '4px',
+                'underlay-opacity': 0.35,
+                'underlay-shape': 'ellipse',
+            },
+        },
+        {
+            selector: 'node.tl-selected-node',  // Highlights the currently selected message node
+            style: {
+                'underlay-color': 'rgba(255, 215, 0, 1)',
+                'underlay-padding': '7px',
+                'underlay-opacity': 0.75,
+                'underlay-shape': 'ellipse',
+                'z-index': 2000,
+            },
         }
 
     ];
@@ -288,4 +316,71 @@ export function restoreElements(cy) {
         'underlay-opacity': '',
         'underlay-shape': '',
     });
+}
+
+/**
+ * Resolves the avatar image URL for a Cytoscape message node, if available.
+ *
+ * @param {Object} node - The Cytoscape node representing a message.
+ * @returns {string|null} The avatar image URL, or null if no avatar can be determined.
+ */
+export function resolveNodeAvatarUrl(node) {
+    if (!node || node.data('is_system')) {
+        return null;
+    }
+
+    // For user messages, read the active persona or user message avatar from the DOM
+    if (node.data('is_user')) {
+        if (typeof document === 'undefined') {
+            return null;
+        }
+        const userImg = document.querySelector('#user_avatar_block .avatar.selected img')
+            || document.querySelector('#chat .mes[is_user="true"] .avatar img');
+        if (userImg) {
+            const attrSrc = userImg.getAttribute('src');
+            if (attrSrc && attrSrc.trim().length > 0) {
+                return attrSrc;
+            }
+            if (userImg.src && typeof window !== 'undefined' && userImg.src !== window.location.href) {
+                return userImg.src;
+            }
+        }
+        return null;
+    }
+
+    // For AI character messages, resolve via force_avatar, active character, or character list
+    try {
+        const forceAvatar = node.data('force_avatar');
+        if (forceAvatar) {
+            if (
+                forceAvatar.startsWith('/')
+                || forceAvatar.startsWith('http')
+                || forceAvatar.startsWith('thumbnail')
+                || forceAvatar.startsWith('characters/')
+            ) {
+                return forceAvatar;
+            }
+            return getThumbnailUrl('avatar', forceAvatar);
+        }
+
+        const context = getContext();
+        const name = node.data('name');
+        if (context?.characterId !== undefined && context?.characterId !== null && characters?.[context.characterId]) {
+            const activeChar = characters[context.characterId];
+            if (!name || activeChar.name === name) {
+                return activeChar.avatar ? getThumbnailUrl('avatar', activeChar.avatar) : null;
+            }
+        }
+
+        if (Array.isArray(characters) && name) {
+            const matchingChar = characters.find(c => c && c.name === name && c.avatar);
+            if (matchingChar) {
+                return getThumbnailUrl('avatar', matchingChar.avatar);
+            }
+        }
+    } catch (error) {
+        console.debug('Timelines: Unable to resolve node avatar URL:', error);
+    }
+
+    return null;
 }
